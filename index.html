@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>포트폴리오 일정 관리 대시보드</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts (Pretendard) -->
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+    
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script>
+        // 초기 테마 설정 (깜빡임 방지)
+        if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+        } else {
+            document.documentElement.classList.remove('dark');
+        }
+
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Google Sans Flex"', 'Pretendard', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#fcffe5',
+                            100: '#f7ffc2',
+                            400: '#e1ff4d',
+                            500: '#CCFF00', /* 에보플 스타일 네온 라임 포인트 */
+                            600: '#a3cc00',
+                            700: '#7a9900',
+                            900: '#3d4d00',
+                        }
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.3s ease-out forwards',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0', transform: 'translateY(10px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' },
+                        }
+                    },
+                    boxShadow: {
+                        'soft': '0 4px 20px -2px rgba(0,0,0,0.03)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Google Sans Flex', 'Pretendard', sans-serif; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .dark .custom-scrollbar::-webkit-scrollbar-thumb { background: #3f3f46; }
+        
+        .timeline-dot {
+            width: 12px; height: 12px; border-radius: 50%;
+            position: absolute; left: -6px; top: 6px;
+            background-color: #fff; border: 2px solid #111;
+        }
+        .dark .timeline-dot {
+            background-color: #141414; border: 2px solid #CCFF00;
+        }
+    </style>
+</head>
+<body class="text-slate-800 dark:text-zinc-200 antialiased h-screen overflow-hidden bg-[#F5F5F7] dark:bg-[#0A0A0A] flex selection:bg-brand-500/40 transition-colors duration-200">
+
+    <!-- Sidebar -->
+    <aside class="w-64 bg-white dark:bg-[#141414] border-r border-slate-200 dark:border-white/5 flex flex-col shrink-0 z-20 shadow-sm hidden md:flex transition-colors duration-200">
+        <!-- Logo -->
+        <div class="h-20 flex items-center px-6 border-b border-slate-100 dark:border-white/5">
+            <a href="#" class="block w-full">
+                <!-- 추후 아래 src 속성에 실제 로고 이미지 경로를 넣어주세요. -->
+                <!-- 라이트 모드용 로고 -->
+                <img src="https://wrapstudio.co.kr/wp-content/themes/wrapstudio_new/images/intro/ico_wrap_logo.svg" alt="Portfolkk Logo" class="h-8 w-auto object-contain dark:hidden">
+                <!-- 다크 모드용 로고 -->
+                <img src="https://via.placeholder.com/150x40/141414/ffffff?text=Your+Logo" alt="Portfolkk Logo" class="h-8 w-auto object-contain hidden dark:block">
+            </a>
+        </div>
+
+        <!-- Navigation -->
+        <div class="px-5 py-3 text-[10px] font-semibold text-slate-400 dark:text-zinc-500 uppercase tracking-widest mt-2">Menu</div>
+        <nav class="flex-1 px-3 space-y-1 overflow-y-auto">
+            <button onclick="switchView('view-home', 'nav-home', 'Overview')" id="nav-home" class="nav-btn w-full flex items-center px-3 py-2.5 rounded-xl font-semibold text-black dark:text-black bg-brand-500 transition-all">
+                Overview
+            </button>
+            <button onclick="switchView('view-todo', 'nav-todo', 'Task')" id="nav-todo" class="nav-btn w-full flex items-center px-3 py-2.5 rounded-xl font-medium text-slate-500 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white transition-all">
+                Task
+            </button>
+            <button onclick="switchView('view-schedule', 'nav-schedule', 'Project')" id="nav-schedule" class="nav-btn w-full flex items-center px-3 py-2.5 rounded-xl font-medium text-slate-500 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white transition-all">
+                Project
+            </button>
+        </nav>
+
+        <!-- Bottom Info -->
+        <div class="p-5 border-t border-slate-100 dark:border-white/5">
+            <div class="bg-slate-50 dark:bg-[#1A1A1A] rounded-xl p-4 border border-slate-200 dark:border-white/5 text-center">
+                <h4 class="text-sm font-semibold text-slate-800 dark:text-white mb-3">프로젝트 마감 D-15</h4>
+                <button class="w-full py-2 bg-slate-900 dark:bg-white text-white dark:text-black rounded-lg text-xs font-semibold hover:bg-slate-800 dark:hover:bg-zinc-200 transition-colors">
+                    <i class="fa-solid fa-cloud-arrow-up mr-1"></i> 데이터 백업
+                </button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 flex flex-col min-w-0 overflow-hidden relative">
+        <!-- Header -->
+        <header class="h-20 flex items-center justify-between px-6 md:px-8 shrink-0 border-b border-slate-200 dark:border-white/5 bg-white/50 dark:bg-[#0A0A0A]/50 backdrop-blur-md z-10 transition-colors duration-200">
+            <div class="flex items-center text-slate-500 dark:text-zinc-400 text-sm font-medium">
+                <button class="md:hidden mr-4 hover:text-slate-900 dark:hover:text-white" onclick="alert('모바일 사이드바 구현 예정')">
+                    <i class="fa-solid fa-bars text-xl"></i>
+                </button>
+                <h1 id="header-title" class="text-lg font-semibold text-slate-800 dark:text-white hidden sm:block">Overview</h1>
+            </div>
+            <div class="flex items-center gap-4">
+                <!-- Theme Toggle Button -->
+                <button id="theme-toggle-btn" class="w-10 h-10 rounded-full bg-slate-100 dark:bg-[#1A1A1A] flex items-center justify-center text-slate-600 dark:text-zinc-300 font-semibold border border-slate-200 dark:border-white/10 hover:bg-slate-200 dark:hover:bg-white/10 transition-all">
+                    <i class="fa-solid fa-moon dark:hidden"></i>
+                    <i class="fa-solid fa-sun hidden dark:block text-brand-500"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Scrollable Content Area -->
+        <div class="flex-1 overflow-y-auto px-4 md:px-8 pb-10 custom-scrollbar">
+            
+            <!-- VIEW: HOME (Dashboard) -->
+            <div id="view-home" class="view-section max-w-6xl mx-auto space-y-6 animate-fade-in pt-6">
+                
+                <!-- Full Width Overall Progress Banner -->
+                <div class="bg-slate-900 dark:bg-brand-500 rounded-xl p-6 md:p-8 border border-slate-800 dark:border-brand-400 shadow-soft flex flex-col justify-center text-brand-500 dark:text-black relative overflow-hidden">
+                    <div class="absolute right-0 top-0 w-64 h-64 bg-white/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3"></div>
+                    <div class="relative z-10 flex flex-col md:flex-row md:items-end justify-between gap-6">
+                        <div>
+                            <div class="flex items-center gap-2.5 mb-4">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="text-brand-500 dark:text-black">
+                                    <path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path>
+                                    <path d="M22 12A10 10 0 0 0 12 2v10z"></path>
+                                </svg>
+                                <span class="text-xs font-bold uppercase tracking-widest text-brand-500 dark:text-black mt-0.5">Real-time Overall Progress</span>
+                            </div>
+                            <p class="text-sm font-semibold opacity-80 mb-1">포트폴리오 전체 완성도</p>
+                            <!-- 시작을 0%로 설정해 애니메이션 적용 -->
+                            <h3 class="text-5xl md:text-6xl font-semibold tracking-tight" id="progress-text-main">0%</h3>
+                        </div>
+                        <div class="w-full md:w-1/2 lg:w-3/5 pb-2">
+                            <div class="w-full bg-black/20 rounded-full h-4 overflow-hidden p-[2px] border border-white/10 dark:border-black/10">
+                                <!-- 초기 너비를 w-0 으로 설정 -->
+                                <div id="progress-bar-main" class="bg-brand-500 dark:bg-black h-full rounded-full transition-all duration-[1500ms] ease-out w-0"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Today's Schedule Section (NEW) -->
+                <div class="bg-white dark:bg-[#141414] rounded-xl border border-slate-200 dark:border-white/10 shadow-soft p-6 md:p-8 flex flex-col">
+                    <div class="flex justify-between items-center mb-6 shrink-0">
+                        <h2 class="text-lg font-semibold flex items-center text-slate-800 dark:text-white">
+                            <i class="fa-regular fa-calendar-check text-slate-400 dark:text-brand-500 mr-2.5"></i>오늘 일정 및 핵심 할 일
+                        </h2>
+                        <span class="text-xs font-semibold text-slate-500 dark:text-zinc-400 bg-slate-50 dark:bg-[#1A1A1A] px-3 py-1.5 rounded-lg border border-slate-100 dark:border-white/5" id="overview-today-date"></span>
+                    </div>
+                    <div class="space-y-3" id="overview-today-list">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+
+                <!-- Project Progress Section -->
+                <div class="bg-white dark:bg-[#141414] rounded-xl border border-slate-200 dark:border-white/10 shadow-soft p-6 md:p-8 flex flex-col">
+                    <div class="flex justify-between items-center mb-6 shrink-0">
+                        <h2 class="text-lg font-semibold flex items-center text-slate-800 dark:text-white">
+                            <i class="fa-solid fa-chart-bar text-slate-400 dark:text-brand-500 mr-2.5"></i>프로젝트별 상세 진행률
+                        </h2>
+                    </div>
+                    <div class="space-y-6 flex-1">
+                        <div>
+                            <div class="flex justify-between items-center text-sm mb-2.5">
+                                <span class="font-semibold text-slate-700 dark:text-zinc-200">금융 자산관리 앱 리뉴얼</span>
+                                <span class="font-semibold text-slate-900 dark:text-brand-500">80%</span>
+                            </div>
+                            <div class="w-full bg-slate-100 dark:bg-[#1A1A1A] rounded-full h-2 overflow-hidden"><div class="bg-slate-800 dark:bg-brand-500 h-full rounded-full transition-all duration-500" style="width: 80%"></div></div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between items-center text-sm mb-2.5">
+                                <span class="font-semibold text-slate-700 dark:text-zinc-200">사내 B2B 어드민 대시보드</span>
+                                <span class="font-semibold text-slate-900 dark:text-brand-500">50%</span>
+                            </div>
+                            <div class="w-full bg-slate-100 dark:bg-[#1A1A1A] rounded-full h-2 overflow-hidden"><div class="bg-slate-800 dark:bg-brand-500/80 h-full rounded-full transition-all duration-500" style="width: 50%"></div></div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between items-center text-sm mb-2.5">
+                                <span class="font-semibold text-slate-700 dark:text-zinc-200">디자인 시스템 가이드 구축</span>
+                                <span class="font-semibold text-slate-900 dark:text-brand-500">30%</span>
+                            </div>
+                            <div class="w-full bg-slate-100 dark:bg-[#1A1A1A] rounded-full h-2 overflow-hidden"><div class="bg-slate-800 dark:bg-brand-500/60 h-full rounded-full transition-all duration-500" style="width: 30%"></div></div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between items-center text-sm mb-2.5">
+                                <span class="font-semibold text-slate-700 dark:text-zinc-200">이력서 및 자기소개서</span>
+                                <span class="font-semibold text-slate-900 dark:text-brand-500">90%</span>
+                            </div>
+                            <div class="w-full bg-slate-100 dark:bg-[#1A1A1A] rounded-full h-2 overflow-hidden"><div class="bg-slate-800 dark:bg-brand-500 h-full rounded-full transition-all duration-500" style="width: 90%"></div></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Portfolio Table of Contents -->
+                <div class="bg-white dark:bg-[#141414] rounded-xl border border-slate-200 dark:border-white/10 shadow-soft p-6 md:p-8 flex flex-col">
+                    <div class="flex justify-between items-center mb-5 shrink-0">
+                        <h2 class="text-lg font-semibold flex items-center text-slate-800 dark:text-white">
+                            <i class="fa-solid fa-folder-tree text-slate-400 dark:text-brand-500 mr-2.5"></i>완성본 목차 (Draft)
+                        </h2>
+                    </div>
+                    <div class="bg-slate-50 dark:bg-[#1A1A1A] rounded-lg p-5 border border-slate-100 dark:border-white/5 flex-1 overflow-y-auto custom-scrollbar">
+                        <ul class="space-y-2 font-medium text-slate-700 dark:text-zinc-300 text-sm">
+                            <li class="flex items-center p-2.5 rounded-lg bg-white dark:bg-[#141414] border border-slate-100 dark:border-white/5 shadow-sm"><i class="fa-solid fa-file-pdf text-slate-400 dark:text-brand-500 mr-3 w-4 text-center"></i> 1. Cover & Intro <span class="ml-auto text-[10px] bg-slate-800 dark:bg-brand-500/10 text-white dark:text-brand-500 border border-slate-800 dark:border-brand-500/20 px-2 py-0.5 rounded uppercase tracking-wider font-semibold">Done</span></li>
+                            <li class="flex items-center p-2.5 rounded-lg border border-transparent"><i class="fa-solid fa-user text-slate-400 dark:text-zinc-500 mr-3 w-4 text-center"></i> 2. About Me (이력/스킬) <span class="ml-auto text-[10px] text-slate-400 dark:text-zinc-500 uppercase tracking-wider font-semibold">Ing</span></li>
+                            <li class="p-3 rounded-lg bg-white dark:bg-[#141414] border border-slate-200 dark:border-white/10 shadow-sm relative overflow-hidden">
+                                <div class="absolute left-0 top-0 bottom-0 w-1 bg-slate-800 dark:bg-brand-500"></div>
+                                <div class="flex items-center text-slate-900 dark:text-white"><i class="fa-regular fa-folder-open mr-3 w-4 text-center"></i> 3. Projects (핵심 역량) <span class="ml-auto text-[10px] bg-slate-100 dark:bg-[#1A1A1A] text-slate-600 dark:text-zinc-400 border border-slate-200 dark:border-white/10 px-2 py-0.5 rounded uppercase tracking-wider font-semibold">Ing</span></div>
+                                <ul class="ml-7 mt-3 border-l border-slate-200 dark:border-zinc-800 pl-4 space-y-2.5 text-slate-500 dark:text-zinc-500 font-medium text-xs">
+                                    <li class="flex items-center"><i class="fa-solid fa-minus text-[6px] text-slate-300 dark:text-zinc-700 mr-2"></i> [App] 금융 자산관리 앱</li>
+                                    <li class="flex items-center"><i class="fa-solid fa-minus text-[6px] text-slate-300 dark:text-zinc-700 mr-2"></i> [Web] 사내 B2B 대시보드</li>
+                                    <li class="flex items-center"><i class="fa-solid fa-minus text-[6px] text-slate-300 dark:text-zinc-700 mr-2"></i> [UX/UI] 디자인 시스템</li>
+                                </ul>
+                            </li>
+                            <li class="flex items-center p-2.5 rounded-lg border border-transparent"><i class="fa-solid fa-paper-plane text-slate-400 dark:text-zinc-500 mr-3 w-4 text-center"></i> 4. Contact & Vision <span class="ml-auto text-[10px] text-slate-400 dark:text-zinc-600 uppercase tracking-wider font-semibold">Wait</span></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW: SCHEDULE -->
+            <div id="view-schedule" class="view-section hidden max-w-5xl mx-auto h-full flex flex-col animate-fade-in pt-6">
+                 <section class="bg-white dark:bg-[#141414] rounded-xl border border-slate-200 dark:border-white/10 shadow-soft p-6 md:p-8 flex-1 flex flex-col">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 shrink-0">
+                        <div>
+                            <h2 class="text-xl font-semibold text-slate-900 dark:text-white">제작 일정 타임라인</h2>
+                        </div>
+                        
+                        <!-- Filter Tabs -->
+                        <div class="flex gap-1.5 mt-4 sm:mt-0 p-1 bg-slate-50 dark:bg-[#1A1A1A] border border-slate-200 dark:border-white/5 rounded-lg" id="filter-tabs">
+                            <button data-filter="all" class="filter-btn px-4 py-1.5 text-xs font-semibold rounded-md bg-white dark:bg-white/10 text-slate-900 dark:text-white shadow-sm transition">전체</button>
+                            <button data-filter="web" class="filter-btn px-4 py-1.5 text-xs font-semibold rounded-md text-slate-500 dark:text-zinc-500 hover:text-slate-800 dark:hover:text-zinc-300 transition">웹</button>
+                            <button data-filter="app" class="filter-btn px-4 py-1.5 text-xs font-semibold rounded-md text-slate-500 dark:text-zinc-500 hover:text-slate-800 dark:hover:text-zinc-300 transition">앱</button>
+                            <button data-filter="doc" class="filter-btn px-4 py-1.5 text-xs font-semibold rounded-md text-slate-500 dark:text-zinc-500 hover:text-slate-800 dark:hover:text-zinc-300 transition">문서</button>
+                        </div>
+                    </div>
+
+                    <!-- Timeline Container -->
+                    <div class="pl-1 mt-2 overflow-y-auto flex-1 custom-scrollbar pr-4">
+                        <div id="timeline-container" class="border-l-[2px] border-slate-200 dark:border-zinc-800 relative space-y-6 pb-6 ml-1.5">
+                            <!-- Timeline items rendered by JS -->
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- VIEW: TO-DO -->
+            <div id="view-todo" class="view-section hidden max-w-4xl mx-auto h-full flex flex-col animate-fade-in pt-6">
+                <section class="bg-white dark:bg-[#141414] rounded-xl border border-slate-200 dark:border-white/10 shadow-soft p-6 md:p-8 flex-1 flex flex-col">
+                    <div class="flex items-center justify-between mb-6 shrink-0">
+                        <div>
+                            <h2 class="text-xl font-semibold text-slate-900 dark:text-white">To-Do List</h2>
+                        </div>
+                        <div class="text-right hidden sm:block">
+                            <span class="text-[10px] font-semibold text-slate-500 dark:text-black bg-slate-100 dark:bg-brand-500 px-2 py-1 rounded uppercase tracking-widest border border-slate-200 dark:border-brand-500">Today</span>
+                            <div class="text-xs font-semibold text-slate-700 dark:text-zinc-300 mt-1.5" id="today-date"></div>
+                        </div>
+                    </div>
+
+                    <!-- Add Task -->
+                    <div class="flex flex-col sm:flex-row gap-2 mb-8 shrink-0 bg-slate-50 dark:bg-[#1A1A1A] p-2 border border-slate-200 dark:border-white/5 rounded-lg">
+                        <select id="todo-priority" class="text-sm border-none rounded-md px-3 py-2.5 bg-white dark:bg-[#141414] text-slate-700 dark:text-zinc-300 shadow-sm focus:outline-none focus:ring-1 focus:ring-slate-900 dark:focus:ring-brand-500 font-semibold sm:w-36 cursor-pointer">
+                            <option value="high">🔴 높음</option>
+                            <option value="medium" selected>🟡 보통</option>
+                            <option value="low">🔵 낮음</option>
+                        </select>
+                        <input type="text" id="todo-input" placeholder="새로운 태스크를 입력하세요..." class="flex-1 text-sm border-none rounded-md px-4 py-2.5 bg-white dark:bg-[#141414] text-slate-900 dark:text-white shadow-sm focus:outline-none focus:ring-1 focus:ring-slate-900 dark:focus:ring-brand-500 font-medium placeholder-slate-400 dark:placeholder-zinc-600">
+                        <button id="add-todo-btn" class="bg-slate-900 dark:bg-white text-white dark:text-black px-6 py-2.5 rounded-md hover:bg-slate-800 dark:hover:bg-zinc-200 transition-colors font-semibold flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-plus text-xs"></i> 추가
+                        </button>
+                    </div>
+
+                    <!-- Task List -->
+                    <div class="flex-1 overflow-y-auto custom-scrollbar md:pr-2">
+                        <div class="hidden sm:flex gap-4 mb-2 pb-2 text-[10px] font-semibold text-slate-400 dark:text-zinc-600 uppercase tracking-widest px-4 border-b border-slate-100 dark:border-white/5">
+                            <div class="w-8 text-center">St</div>
+                            <div class="flex-1">Task</div>
+                            <div class="w-20 text-center">Pri</div>
+                            <div class="w-8 text-center">Act</div>
+                        </div>
+                        <ul id="todo-list" class="space-y-2 mt-2">
+                            <!-- Todos will be rendered here via JS -->
+                        </ul>
+                    </div>
+                </section>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // Theme Toggle Logic
+        const themeToggleBtn = document.getElementById('theme-toggle-btn');
+        themeToggleBtn.addEventListener('click', () => {
+            document.documentElement.classList.toggle('dark');
+            if (document.documentElement.classList.contains('dark')) {
+                localStorage.theme = 'dark';
+            } else {
+                localStorage.theme = 'light';
+            }
+        });
+
+        // Set Today's Date
+        const dateOptions = { year: 'numeric', month: 'short', day: 'numeric', weekday: 'short' };
+        document.getElementById('today-date').innerText = new Date().toLocaleDateString('ko-KR', dateOptions);
+        document.getElementById('overview-today-date').innerText = new Date().toLocaleDateString('ko-KR', dateOptions);
+
+        // --- Navigation Logic ---
+        function switchView(viewId, navId, title) {
+            document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
+            document.getElementById(viewId).classList.remove('hidden');
+            
+            document.getElementById('header-title').innerText = title;
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('text-black', 'dark:text-black', 'bg-brand-500', 'font-semibold');
+                btn.classList.add('text-slate-500', 'dark:text-zinc-400', 'font-medium', 'hover:bg-slate-100', 'dark:hover:bg-white/5', 'hover:text-slate-900', 'dark:hover:text-white');
+            });
+            
+            const activeNav = document.getElementById(navId);
+            activeNav.classList.remove('text-slate-500', 'dark:text-zinc-400', 'font-medium', 'hover:bg-slate-100', 'dark:hover:bg-white/5', 'hover:text-slate-900', 'dark:hover:text-white');
+            activeNav.classList.add('text-black', 'dark:text-black', 'bg-brand-500', 'font-semibold');
+        }
+
+        // --- To-Do List Logic ---
+        let todos = [
+            { id: 1, text: "메인 프로젝트 (웹) 문제 해결 과정 정리", priority: "high", done: true },
+            { id: 2, text: "About Me 섹션 자기소개 초안 작성", priority: "high", done: false },
+            { id: 3, text: "경력기술서 오타 및 포맷 검수", priority: "medium", done: false },
+            { id: 4, text: "노션 자료를 PDF 형식으로 백업", priority: "low", done: false }
+        ];
+
+        const priorityStyles = {
+            high: { border: 'border-red-200 dark:border-red-500/20', text: 'text-red-600 dark:text-red-400', dot: 'bg-red-500', label: 'High' },
+            medium: { border: 'border-amber-200 dark:border-amber-500/20', text: 'text-amber-600 dark:text-amber-400', dot: 'bg-amber-500', label: 'Med' },
+            low: { border: 'border-blue-200 dark:border-blue-500/20', text: 'text-blue-600 dark:text-blue-400', dot: 'bg-blue-500', label: 'Low' }
+        };
+
+        const todoListEl = document.getElementById('todo-list');
+        const todoInput = document.getElementById('todo-input');
+        const todoPriority = document.getElementById('todo-priority');
+        const addTodoBtn = document.getElementById('add-todo-btn');
+
+        function renderTodos() {
+            todoListEl.innerHTML = '';
+            
+            const sortedTodos = [...todos].sort((a, b) => {
+                if (a.done === b.done) {
+                    const p = { high: 3, medium: 2, low: 1 };
+                    return p[b.priority] - p[a.priority];
+                }
+                return a.done ? 1 : -1;
+            });
+
+            sortedTodos.forEach(todo => {
+                const pStyle = priorityStyles[todo.priority];
+                const li = document.createElement('li');
+                li.className = `flex flex-col sm:flex-row sm:items-center gap-3 p-3.5 rounded-lg border transition-all duration-200 ${todo.done ? 'bg-slate-50 dark:bg-[#1A1A1A] border-slate-100 dark:border-white/5 opacity-60' : 'bg-white dark:bg-[#141414] border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20 shadow-sm'}`;
+                
+                li.innerHTML = `
+                    <div class="flex items-center flex-1 min-w-0">
+                        <div class="w-8 flex justify-center shrink-0">
+                            <button onclick="toggleTodo(${todo.id})" class="text-xl transition-colors ${todo.done ? 'text-slate-800 dark:text-brand-500' : 'text-slate-300 dark:text-zinc-600 hover:text-slate-500 dark:hover:text-brand-400'}">
+                                <i class="fa-${todo.done ? 'solid fa-circle-check' : 'regular fa-circle'}"></i>
+                            </button>
+                        </div>
+                        <div class="flex-1 flex flex-col truncate pl-2">
+                            <span class="text-sm font-semibold ${todo.done ? 'line-through text-slate-400 dark:text-zinc-500' : 'text-slate-800 dark:text-white'} truncate" title="${todo.text}">${todo.text}</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between sm:justify-end gap-3 pl-10 sm:pl-0 mt-2 sm:mt-0">
+                        <div class="w-20 flex sm:justify-center items-center">
+                            <span class="inline-flex items-center gap-1.5 text-[10px] font-semibold px-2 py-1 rounded border ${pStyle.border} ${pStyle.text}">
+                                <span class="w-1.5 h-1.5 rounded-full ${pStyle.dot}"></span> ${pStyle.label}
+                            </span>
+                        </div>
+                        <div class="w-8 flex justify-center shrink-0">
+                            <button onclick="deleteTodo(${todo.id})" class="text-slate-400 dark:text-zinc-500 hover:text-red-500 dark:hover:text-red-400 transition-colors">
+                                <i class="fa-solid fa-xmark text-lg"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+                todoListEl.appendChild(li);
+            });
+            updateOverallProgress();
+        }
+
+        function addTodo() {
+            const text = todoInput.value.trim();
+            if (!text) return;
+            
+            const newTodo = {
+                id: Date.now(),
+                text: text,
+                priority: todoPriority.value,
+                done: false
+            };
+            todos.push(newTodo);
+            todoInput.value = '';
+            renderTodos();
+        }
+
+        window.toggleTodo = function(id) {
+            const todo = todos.find(t => t.id === id);
+            if(todo) {
+                todo.done = !todo.done;
+                renderTodos();
+            }
+        }
+
+        window.deleteTodo = function(id) {
+            todos = todos.filter(t => t.id !== id);
+            renderTodos();
+        }
+
+        addTodoBtn.addEventListener('click', addTodo);
+        todoInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') addTodo();
+        });
+
+        // --- Timeline / Schedule Logic ---
+        const scheduleData = [
+            { date: "4/20 ~ 4/22", title: "[앱] 와이어프레임 및 핵심 UI 산출물 정리", type: "app", priority: "high", status: "completed", desc: "기존 앱 리뉴얼 프로젝트 파일 취합 및 피그마 정리" },
+            { date: "4/23 ~ 4/25", title: "[웹] B2B 대시보드 프로젝트 회고 작성", type: "web", priority: "high", status: "completed", desc: "사용 기술 스택, 트러블슈팅, 성과 지표(KPI) 문서화" },
+            { date: "4/26 (오늘)", title: "이력서(Resume) 초안 작성 및 피드백 요청", type: "doc", priority: "high", status: "in-progress", desc: "학력, 경력, 스킬셋을 한 장의 PDF로 요약" },
+            { date: "4/27 ~ 4/29", title: "노션(Notion) 포트폴리오 뼈대 구축", type: "doc", priority: "medium", status: "pending", desc: "목차에 맞춘 페이지 구성 및 레이아웃 설정" },
+            { date: "4/30 ~ 5/03", title: "[공통] 프로젝트별 상세 페이지 제작", type: "web", priority: "high", status: "pending", desc: "앱/웹 프로젝트별 문제-해결-결과(STAR 기법) 프레임워크 적용" },
+            { date: "5/04 ~ 5/05", title: "최종 검토 및 오타 수정, 디자인 다듬기", type: "doc", priority: "medium", status: "pending", desc: "전체적인 톤앤매너 확인, 여백 및 폰트 통일" },
+            { date: "5/06 ~ 5/07", title: "포트폴리오 제출 및 지원 시작", type: "doc", priority: "high", status: "pending", desc: "원티드, 리멤버 등 플랫폼을 통한 입사 지원" }
+        ];
+
+        const timelineContainer = document.getElementById('timeline-container');
+        const filterBtns = document.querySelectorAll('.filter-btn');
+        let currentFilter = 'all';
+
+        const statusStyles = {
+            'completed': { icon: 'fa-check', color: 'border-slate-800 dark:border-brand-500', text: 'text-slate-700 dark:text-brand-400', border: 'border-slate-200 dark:border-brand-500/20', bg: 'bg-slate-50 dark:bg-brand-500/10', label: '완료' },
+            'in-progress': { icon: 'fa-spinner fa-spin', color: 'border-slate-900 dark:border-white', text: 'text-slate-900 dark:text-white', border: 'border-slate-900 dark:border-white/20', bg: 'bg-slate-100 dark:bg-white/10', label: '진행중' },
+            'pending': { icon: 'fa-minus', color: 'border-slate-300 dark:border-zinc-700', text: 'text-slate-400 dark:text-zinc-500', border: 'border-slate-200 dark:border-zinc-800', bg: 'bg-white dark:bg-[#141414]', label: '예정' }
+        };
+
+        const typeLabels = {
+            'web': { label: 'Web', color: 'text-slate-500 dark:text-zinc-400 border-slate-200 dark:border-white/10' },
+            'app': { label: 'App', color: 'text-slate-500 dark:text-zinc-400 border-slate-200 dark:border-white/10' },
+            'doc': { label: 'Doc', color: 'text-slate-500 dark:text-zinc-400 border-slate-200 dark:border-white/10' }
+        };
+
+        function renderTimeline() {
+            timelineContainer.innerHTML = '';
+            
+            const filteredSchedule = currentFilter === 'all' 
+                ? scheduleData 
+                : scheduleData.filter(item => item.type === currentFilter || item.type === '공통');
+
+            if(filteredSchedule.length === 0) {
+                timelineContainer.innerHTML = '<div class="pl-8 py-4 text-slate-400 dark:text-zinc-600 font-semibold text-sm">해당 분류의 일정이 없습니다.</div>';
+                return;
+            }
+
+            filteredSchedule.forEach((item, index) => {
+                const sStyle = statusStyles[item.status];
+                const tLabel = typeLabels[item.type] || typeLabels['doc'];
+                
+                const timelineItem = document.createElement('div');
+                timelineItem.className = `relative pl-8 sm:pl-10 group`;
+                
+                timelineItem.innerHTML = `
+                    <div class="absolute left-[-7px] top-6 w-3.5 h-3.5 rounded-full bg-white dark:bg-[#141414] border-[2px] ${sStyle.color} z-10"></div>
+                    <div class="bg-white dark:bg-[#141414] border ${item.status === 'in-progress' ? 'border-slate-300 dark:border-brand-500/50 shadow-sm' : 'border-slate-100 dark:border-white/5'} p-5 sm:p-6 rounded-xl hover:border-slate-300 dark:hover:border-white/20 transition-all duration-200">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between mb-3 gap-2">
+                            <div class="flex items-center gap-2">
+                                <span class="text-[10px] font-semibold px-2 py-0.5 rounded border ${tLabel.color} uppercase tracking-wider">${tLabel.label}</span>
+                                <span class="text-[10px] font-semibold ${item.priority === 'high' ? 'text-red-500 dark:text-red-400 border border-red-200 dark:border-red-500/20 px-2 py-0.5 rounded' : 'hidden'}">
+                                    HIGH
+                                </span>
+                            </div>
+                            <span class="text-[11px] font-semibold text-slate-500 dark:text-zinc-500 tracking-wide">${item.date}</span>
+                        </div>
+                        <h3 class="text-base font-semibold text-slate-900 dark:text-white mb-1.5">${item.title}</h3>
+                        <p class="text-sm font-medium text-slate-500 dark:text-zinc-400 mb-4">${item.desc}</p>
+                        <div class="inline-flex items-center text-[10px] font-semibold px-2 py-1 rounded border ${sStyle.border} ${sStyle.bg} ${sStyle.text} uppercase tracking-wider">
+                            <i class="fa-solid ${sStyle.icon} mr-1.5"></i>${sStyle.label}
+                        </div>
+                    </div>
+                `;
+                timelineContainer.appendChild(timelineItem);
+            });
+        }
+
+        // Filter Event Listeners
+        filterBtns.forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                filterBtns.forEach(b => {
+                    b.classList.remove('bg-white', 'dark:bg-white/10', 'text-slate-900', 'dark:text-white', 'shadow-sm');
+                    b.classList.add('text-slate-500', 'dark:text-zinc-500');
+                });
+                e.target.classList.remove('text-slate-500', 'dark:text-zinc-500');
+                e.target.classList.add('bg-white', 'dark:bg-white/10', 'text-slate-900', 'dark:text-white', 'shadow-sm');
+
+                currentFilter = e.target.dataset.filter;
+                renderTimeline();
+            });
+        });
+
+        // --- Today Overview Render Logic ---
+        function renderTodayOverview() {
+            const todayList = document.getElementById('overview-today-list');
+            if(!todayList) return;
+            todayList.innerHTML = '';
+
+            // 현재 진행중인 일정과 우선순위가 높은 남은 할 일 필터링
+            const todaySchedules = scheduleData.filter(s => s.status === 'in-progress');
+            const urgentTodos = todos.filter(t => !t.done && t.priority === 'high');
+
+            let html = '';
+
+            todaySchedules.forEach(s => {
+                html += `
+                <div class="flex items-center justify-between p-4 rounded-xl border border-brand-200 dark:border-brand-500/30 bg-brand-50 dark:bg-brand-500/10 transition-colors">
+                    <div class="flex items-center gap-4">
+                        <div class="w-10 h-10 rounded-lg bg-white dark:bg-[#141414] flex items-center justify-center text-brand-600 dark:text-brand-500 shadow-sm border border-brand-100 dark:border-brand-500/20"><i class="fa-solid fa-thumbtack"></i></div>
+                        <div>
+                            <p class="text-xs font-bold text-brand-600 dark:text-brand-400 mb-0.5">진행중인 일정</p>
+                            <p class="text-sm font-semibold text-slate-800 dark:text-white">${s.title}</p>
+                        </div>
+                    </div>
+                    <button onclick="switchView('view-schedule', 'nav-schedule', 'Project')" class="hidden sm:flex text-xs font-semibold text-slate-500 dark:text-zinc-400 hover:text-brand-600 dark:hover:text-brand-400 transition-colors items-center">자세히보기 <i class="fa-solid fa-chevron-right text-[10px] ml-1"></i></button>
+                </div>`;
+            });
+
+            urgentTodos.forEach(t => {
+                html += `
+                <div class="flex items-center justify-between p-4 rounded-xl border border-red-100 dark:border-red-500/20 bg-red-50/50 dark:bg-red-500/5 transition-colors">
+                    <div class="flex items-center gap-4">
+                        <div class="w-10 h-10 rounded-lg bg-white dark:bg-[#141414] flex items-center justify-center text-red-500 shadow-sm border border-red-100 dark:border-red-500/20"><i class="fa-solid fa-fire"></i></div>
+                        <div>
+                            <p class="text-xs font-bold text-red-500 dark:text-red-400 mb-0.5">긴급 할 일</p>
+                            <p class="text-sm font-semibold text-slate-800 dark:text-white">${t.text}</p>
+                        </div>
+                    </div>
+                    <button onclick="switchView('view-todo', 'nav-todo', 'Task')" class="hidden sm:flex text-xs font-semibold text-slate-500 dark:text-zinc-400 hover:text-red-500 dark:hover:text-red-400 transition-colors items-center">바로가기 <i class="fa-solid fa-chevron-right text-[10px] ml-1"></i></button>
+                </div>`;
+            });
+
+            if(html === '') {
+                html = `<div class="text-center py-8 border border-dashed border-slate-200 dark:border-white/10 rounded-xl text-slate-400 dark:text-zinc-600 font-medium text-sm bg-slate-50/50 dark:bg-[#1A1A1A]/50">오늘 예정된 핵심 일정이나 긴급 할 일이 없습니다.</div>`;
+            }
+            todayList.innerHTML = html;
+        }
+
+        // --- Number Animation ---
+        function animateValue(obj, start, end, duration) {
+            let startTimestamp = null;
+            const step = (timestamp) => {
+                if (!startTimestamp) startTimestamp = timestamp;
+                const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+                obj.innerHTML = Math.floor(progress * (end - start) + start) + '%';
+                if (progress < 1) {
+                    window.requestAnimationFrame(step);
+                }
+            };
+            window.requestAnimationFrame(step);
+        }
+
+        // --- Progress Bar Logic ---
+        function updateOverallProgress() {
+            const totalTodos = todos.length;
+            const completedTodos = todos.filter(t => t.done).length;
+            
+            const totalSchedule = scheduleData.length;
+            const completedSchedule = scheduleData.filter(s => s.status === 'completed').length;
+            const inProgressSchedule = scheduleData.filter(s => s.status === 'in-progress').length;
+
+            const todoWeight = 30;
+            const scheduleWeight = 70;
+
+            let todoProgress = totalTodos === 0 ? 100 : (completedTodos / totalTodos) * 100;
+            let scheduleProgress = totalSchedule === 0 ? 100 : ((completedSchedule + (inProgressSchedule * 0.5)) / totalSchedule) * 100;
+
+            let overall = Math.round((todoProgress * (todoWeight/100)) + (scheduleProgress * (scheduleWeight/100)));
+            
+            const mainBar = document.getElementById('progress-bar-main');
+            const mainText = document.getElementById('progress-text-main');
+            
+            if(mainBar) {
+                // 부드러운 애니메이션을 위해 아주 짧은 지연 후 넓이 적용
+                setTimeout(() => {
+                    mainBar.style.width = `${overall}%`;
+                }, 100);
+            }
+            if(mainText) {
+                // 숫자 카운팅 애니메이션 적용
+                const currentVal = parseInt(mainText.innerText) || 0;
+                animateValue(mainText, currentVal, overall, 1500);
+            }
+
+            // 전체 진척도 업데이트 시 하단 오늘 일정 요약도 다시 렌더링
+            renderTodayOverview();
+        }
+
+        // Initialize
+        renderTodos();
+        renderTimeline();
+
+    </script>
+</body>
+</html>
